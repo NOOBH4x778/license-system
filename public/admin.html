@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>License Admin Panel</title>
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box;}
+        body{background:#0a0f1e;font-family:monospace;color:#0f0;padding:20px;}
+        .card{background:#11161f;border:1px solid #2a3342;border-radius:12px;padding:20px;margin-bottom:20px;}
+        h1,h2{color:#0f0;margin-bottom:16px;}
+        input,select,button{background:#000;color:#0f0;border:1px solid #0f0;padding:8px 12px;border-radius:6px;}
+        button{cursor:pointer;}
+        button:hover{background:#0f0;color:#000;}
+        table{width:100%;border-collapse:collapse;}
+        th,td{border:1px solid #2a3342;padding:8px;text-align:left;font-size:13px;}
+        .status-active{color:#0f0;}.status-revoked{color:#f44;}
+        .form-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+        .form-group{display:flex;flex-direction:column;gap:4px;}
+        .hidden{display:none;}
+        .toast{position:fixed;bottom:20px;right:20px;background:#0f0;color:#000;padding:8px 16px;border-radius:8px;}
+    </style>
+</head>
+<body>
+<div id="loginSection" class="card" style="max-width:400px;margin:100px auto;">
+    <h2>Admin Login</h2>
+    <input type="text" id="loginUsername" placeholder="Username" value="admin"><br><br>
+    <input type="password" id="loginPassword" placeholder="Password" value="admin123"><br><br>
+    <button id="loginBtn">Login</button>
+    <div id="loginError" style="color:#f44;margin-top:10px;"></div>
+</div>
+<div id="adminSection" class="hidden">
+    <div class="card">
+        <h1>🔑 License Key Manager</h1>
+        <div class="form-row">
+            <div class="form-group"><label>Device ID</label><input type="text" id="deviceId" placeholder="550e8400-e29b-41d4-a716-446655440000" style="width:300px;"></div>
+            <div class="form-group"><label>Validity (days)</label><input type="number" id="expiryDays" value="30" style="width:100px;"></div>
+            <div class="form-group"><label>Notes</label><input type="text" id="notes" placeholder="customer name" style="width:200px;"></div>
+            <div class="form-group"><label>&nbsp;</label><button id="generateBtn">➕ Generate Key</button></div>
+        </div>
+    </div>
+    <div class="card">
+        <h2>📋 All License Keys</h2>
+        <div style="overflow-x:auto;"><table id="keysTable"><thead><tr><th>Device ID</th><th>License Key</th><th>Status</th><th>Expires At</th><th>Created</th><th>Notes</th><th>Actions</th></tr></thead><tbody id="keysTableBody"></tbody></table></div>
+    </div>
+</div>
+<script>
+let isLoggedIn=false;
+async function apiCall(endpoint,method,body=null){const opts={method,headers:{'Content-Type':'application/json'}};if(body)opts.body=JSON.stringify(body);const res=await fetch(endpoint,opts);if(res.status===401&&!isLoggedIn){showToast('Session expired','error');logout();return null;}return res.json();}
+function showToast(msg,type='success'){const t=document.createElement('div');t.className='toast';t.style.background=type==='error'?'#f44':'#0f0';t.innerText=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3000);}
+async function loadKeys(){const data=await apiCall('/api/admin/keys','GET');if(!data)return;const tbody=document.getElementById('keysTableBody');tbody.innerHTML='';data.forEach(k=>{const row=tbody.insertRow();row.insertCell(0).innerText=k.device_id;row.insertCell(1).innerText=k.license_key;row.insertCell(2).innerHTML=`<span class="status-${k.status}">${k.status.toUpperCase()}</span>`;row.insertCell(3).innerText=new Date(k.expires_at).toLocaleString();row.insertCell(4).innerText=new Date(k.created_at).toLocaleString();row.insertCell(5).innerText=k.notes||'-';const acts=row.insertCell(6);if(k.status==='active'){const rev=document.createElement('button');rev.innerText='Revoke';rev.style.borderColor='#f44';rev.style.color='#f44';rev.onclick=()=>revokeKey(k.license_key);acts.appendChild(rev);}const del=document.createElement('button');del.innerText='Delete';del.style.marginLeft='8px';del.style.borderColor='#ff0';del.style.color='#ff0';del.onclick=()=>deleteKey(k.license_key);acts.appendChild(del);});}
+async function generateKey(){const device_id=document.getElementById('deviceId').value.trim();if(!device_id)return showToast('Device ID required','error');const expiry_days=parseInt(document.getElementById('expiryDays').value);const notes=document.getElementById('notes').value;const data=await apiCall('/api/admin/generate','POST',{device_id,expiry_days,notes});if(data&&data.license_key){showToast(`Key: ${data.license_key}`);loadKeys();document.getElementById('deviceId').value='';document.getElementById('notes').value='';}}
+async function revokeKey(license_key){if(!confirm('Revoke this key?'))return;const data=await apiCall('/api/admin/revoke','POST',{license_key});if(data&&data.success){showToast('Revoked');loadKeys();}}
+async function deleteKey(license_key){if(!confirm('Permanently delete?'))return;const data=await apiCall('/api/admin/delete','POST',{license_key});if(data&&data.success){showToast('Deleted');loadKeys();}}
+async function login(){const username=document.getElementById('loginUsername').value;const password=document.getElementById('loginPassword').value;const res=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});const data=await res.json();if(data.success){isLoggedIn=true;document.getElementById('loginSection').classList.add('hidden');document.getElementById('adminSection').classList.remove('hidden');loadKeys();showToast('Login successful');}else{document.getElementById('loginError').innerText='Invalid credentials';}}
+function logout(){isLoggedIn=false;document.getElementById('loginSection').classList.remove('hidden');document.getElementById('adminSection').classList.add('hidden');}
+document.getElementById('loginBtn').onclick=login;document.getElementById('generateBtn').onclick=generateKey;
+fetch('/api/admin/keys').then(res=>{if(res.status===200){document.getElementById('loginSection').classList.add('hidden');document.getElementById('adminSection').classList.remove('hidden');isLoggedIn=true;loadKeys();}}).catch(()=>{});
+</script>
+</body>
+</html>

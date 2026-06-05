@@ -1,0 +1,27 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "username": "admin",
+      "password": "$2a$10$n48PWINdk6pSv.X7oZXb..VDI8kQFjVZc1W6fI1rcnx.XhRaRWwNu"
+    }
+  ],
+  "license_keys": [
+    {
+      "device_id": "AlphaSecure-492",
+      "license_key": "0d8d8b9411ae0479",
+      "status": "active",
+      "created_at": "2026-06-05T16:46:20.257Z",
+      "expires_at": "2026-07-05T16:46:20.248Z",
+      "notes": "Alpha"
+    },
+    {
+      "device_id": "SX-8C7D6C94",
+      "license_key": "788ebad282f922dc",
+      "status": "active",
+      "created_at": "2026-06-05T16:48:50.628Z",
+      "expires_at": "2026-07-05T16:48:50.628Z",
+      "notes": ""
+    }
+  ]
+}
